@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { T } from './theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FishShape, SPECIES } from './fish';
 import { dialog } from './dialog';
@@ -91,7 +92,7 @@ export default function Taste({ refreshControl, reload, start, clearStart }) {
           <TextInput style={s.input} placeholder="Species" placeholderTextColor="#8fb3b9" value={sp} onChangeText={setSp} />
           {hints.map(n => <Pressable key={n} onPress={() => setSp(n)}><Text style={s.text}>{n}</Text></Pressable>)}
           <TextInput style={s.input} placeholder="How was it cooked? e.g. fried" placeholderTextColor="#8fb3b9" value={how} onChangeText={setHow} />
-          <Pressable style={s.btn} onPress={begin}><Text style={s.text}>Rank it</Text></Pressable>
+          <Pressable style={s.btn} onPress={begin}><Text style={[s.text, { color: '#fff' }]}>Rank it</Text></Pressable>
         </View>
       )}
       {!ranked.length && <Text style={s.small}>Your first cook starts the list. Comparisons begin with your second.</Text>}
@@ -107,13 +108,13 @@ export default function Taste({ refreshControl, reload, start, clearStart }) {
 }
 
 const s = StyleSheet.create({
-  title: { color: '#e6f3f2', fontSize: 28, fontWeight: 'bold', marginBottom: 12 },
+  title: { color: T.text, fontSize: 28, fontWeight: 'bold', marginBottom: 12 },
   head: { color: '#ff8059', fontSize: 18, fontWeight: 'bold', marginBottom: 6 },
-  text: { color: '#e6f3f2', fontSize: 16, marginVertical: 3 },
-  small: { color: '#93b2b8', fontSize: 13 },
-  card: { backgroundColor: '#0f2b33', borderRadius: 16, padding: 14, marginBottom: 10 },
+  text: { color: T.text, fontSize: 16, marginVertical: 3 },
+  small: { color: T.muted, fontSize: 13 },
+  card: { backgroundColor: T.card, borderRadius: 16, padding: 14, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  choice: { alignItems: 'center', backgroundColor: '#163c46', borderRadius: 14, padding: 14, marginBottom: 8 },
-  input: { backgroundColor: '#071a20', color: '#e6f3f2', borderRadius: 10, padding: 12, marginBottom: 8 },
+  choice: { alignItems: 'center', backgroundColor: T.raised, borderRadius: 14, padding: 14, marginBottom: 8 },
+  input: { backgroundColor: T.bg, color: T.text, borderRadius: 10, padding: 12, marginBottom: 8 },
   btn: { backgroundColor: '#c93f1d', borderRadius: 12, padding: 10, alignItems: 'center' },
 });

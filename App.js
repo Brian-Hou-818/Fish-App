@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +10,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Tank, Bucket, FishShape, SPECIES } from './fish';
 import FishMap from './map';
 import FishPage from './info';
+import Settings, { prefs, loadPrefs, unit, shown, stored, withUnit, placeName, formatCoords, parseCoords } from './settings';
+import { T } from './theme';
 import KeyboardDone from './keyboard';
 import { CheckIn, LogPage } from './checkin';
 import { searchPlaces } from './places';
@@ -105,6 +107,8 @@ export default function App() {
   const [visits, setVisits] = useState(null);
   const [reload, setReload] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [, setPrefsVersion] = useState(0);
+  const tried = useRef(new Set());
   const [ate, setAte] = useState('');
   const [salt, setSalt] = useState(false);
   const [sub, setSub] = useState('On the Water');
@@ -157,6 +161,39 @@ export default function App() {
     setRefreshing(false);
   }
   const puller = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff8059" colors={['#c93f1d']} />;
+
+  useEffect(() => { loadPrefs().then(() => setPrefsVersion(n => n + 1)); }, []);
+  // Look up the town for catches that only have coordinates.
+  useEffect(() => {
+    const need = (fish || []).filter(f => parseCoords(f.loc) && f.cityFor !== f.loc && !tried.current.has(f.loc)).slice(0, 10);
+    if (!need.length) return;
+    need.forEach(f => tried.current.add(f.loc));
+    (async () => {
+      const found = {};
+      for (const f of need) {
+        try {
+          const [latitude, longitude] = parseCoords(f.loc);
+          const [a] = await Location.reverseGeocodeAsync({ latitude, longitude });
+          const city = [a?.city || a?.subregion, a?.region].filter(Boolean).join(', ');
+          if (city) found[f.loc] = city;
+        } catch {}
+      }
+      setFish(list => {
+        const next = list.map(f => (found[f.loc] ? { ...f, city: found[f.loc], cityFor: f.loc } : f));
+        AsyncStorage.setItem('fish', JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+    })();
+  }, [fish]);
+  async function changed(key, value) {
+    setPrefsVersion(n => n + 1);
+    if (key === 'share' && !value) {
+      // Queue every removal, even if the first one can't be sent yet.
+      let failed = false;
+      for (const f of fish || []) await unshare(f.id).catch(() => { failed = true; });
+      if (failed) dialog('Sharing is off', 'Catches already shared will be removed when you are back online.');
+    }
+  }
 
   async function searchLake() {
     if (!pond.trim()) return;
@@ -257,19 +294,22 @@ export default function App() {
     setEditing(f);
     setBack(tab);
     setForm(Object.fromEntries(Object.keys(EMPTY).map(k => [k, f[k] || EMPTY[k]])));
+    setForm(x => ({ ...x, len: shown(f.len, 'len'), wt: shown(f.wt, 'wt') }));
     setTab('Add');
   }
 
   async function save() {
+    Keyboard.dismiss();
     setBusy(true);
     try {
       const id = editing ? editing.id : String(Date.now());
       let uri = editing?.uri || null;
       if (photo) { uri = `${FileSystem.documentDirectory}${Date.now()}.jpg`; await FileSystem.copyAsync({ from: photo.uri, to: uri }); }
-      const entry = { ...form, id, uri, sp: form.sp.trim() || 'Unknown fish', pond: form.pond.trim() || (editing ? '' : pond.trim()) };
+      const entry = { ...form, id, uri, len: stored(form.len, 'len'), wt: stored(form.wt, 'wt'), sp: form.sp.trim() || 'Unknown fish', pond: form.pond.trim() || (editing ? '' : pond.trim()) };
       await store(editing ? fish.map(f => (f.id === id ? entry : f)) : [entry, ...fish]);
       // An edit replaces the shared copy, so a corrected catch shows correctly to others.
-      (editing ? unshare(id).then(() => send(entry)) : send(entry)).catch(() => {});
+      const post = () => (prefs.share ? send(entry) : null);
+      (editing ? unshare(id).then(post) : Promise.resolve(post())).catch(() => {});
       const next = editing ? back : 'Home';
       reset(); setTab(next);
       if (!editing && entry.fate === 'Kept') dialog('Did you eat it?', `Rank how your ${entry.sp} tasted. You can also do this later on the Taste tab.`, [
@@ -279,7 +319,7 @@ export default function App() {
     setBusy(false);
   }
 
-  const remove = f => dialog(f.sp, [f.when, f.loc, f.lure && `Lure: ${f.lure}`, f.len && `${f.len} in`, f.wt && `${f.wt} lb`, f.fate].filter(Boolean).join('\n'), [
+  const remove = f => dialog(f.sp, [f.when, placeName(f), parseCoords(f.loc) && formatCoords(f.loc), f.lure && `Lure: ${f.lure}`, withUnit(f.len, 'len'), withUnit(f.wt, 'wt'), f.fate].filter(Boolean).join('\n'), [
     { text: 'Close' },
     { text: 'Delete', style: 'destructive', onPress: () => dialog('Delete this catch?', f.sp, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => store(fish.filter(x => x.id !== f.id)).then(() => unshare(f.id)).catch(() => {}) }]) },
     { text: 'Edit', onPress: () => edit(f) },
@@ -301,8 +341,8 @@ export default function App() {
     <Pressable key={f.id} onPress={() => remove(f)} style={s.row}>
       {f.uri ? <Image source={{ uri: f.uri }} style={s.thumb} /> : <View style={s.thumb}><FishShape name={f.sp} size={50} /></View>}
       <View style={{ flex: 1 }}>
-        <Text style={s.text}>{f.sp}{f.len ? `, ${f.len} in` : ''}</Text>
-        <Text style={s.small}>{[f.when, f.loc, f.lure].filter(Boolean).join(' · ')}</Text>
+        <Text style={s.text}>{f.sp}{f.len ? `, ${withUnit(f.len, 'len')}` : ''}</Text>
+        <Text style={s.small}>{[f.when, placeName(f), f.lure].filter(Boolean).join(' · ')}</Text>
       </View>
     </Pressable>
   );
@@ -315,19 +355,20 @@ export default function App() {
 
   const caught = (fish || []).map(f => f.sp.toLowerCase());
   const book = [...SPECIES, ...new Map((fish || []).map(f => [f.sp.toLowerCase(), f.sp])).values()].filter((n, i, all) => all.findIndex(x => x.toLowerCase() === n.toLowerCase()) === i);
-  const shelf = salt ? book.filter(n => SALT.includes(n)) : book;
+  const shelf = book.filter(n => SALT.includes(n) === salt);
 
   return (
     <SafeAreaProvider><SafeAreaView style={s.app}>
       <View style={{ flex: 1 }}>
       {tab === 'Home' ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.home, { flexGrow: 1 }]} refreshControl={sub === 'On the Water' ? puller : undefined}
+        <ScrollView key={`home-${sub}`} style={{ flex: 1 }} contentContainerStyle={[s.home, { flexGrow: 1 }]} refreshControl={sub === 'On the Water' ? puller : undefined}
           scrollEnabled={sub === 'On the Water'} alwaysBounceVertical keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable onPress={() => locatePond(true)} hitSlop={12} accessibilityLabel="Use the closest water to me"><Text style={[s.title, { marginBottom: 0 }]}>📍 </Text></Pressable>
             <TextInput style={[s.input, s.heading, { flex: 1, marginTop: 0 }]} value={pond} onChangeText={setPond} onEndEditing={() => renamePond(pond)}
               returnKeyType="search" onSubmitEditing={searchLake} selectTextOnFocus placeholder="Search for a lake" placeholderTextColor="#8fb3b9" />
             <Pressable onPress={searchLake} hitSlop={12} accessibilityLabel="Search for a lake"><Text style={[s.title, { marginBottom: 0 }]}> 🔍</Text></Pressable>
+            <Pressable onPress={() => go('Settings')} hitSlop={12} accessibilityLabel="Settings"><Text style={[s.title, { marginBottom: 0 }]}> ⚙️</Text></Pressable>
           </View>
           {!!finding && <Text style={s.small}>{finding}</Text>}
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>{['On the Water', 'My Trophy Tank'].map(n => (
@@ -349,6 +390,8 @@ export default function App() {
             </ScrollView>
           </>}
         </ScrollView>
+      ) : tab === 'Settings' ? (
+        <Settings onChange={changed} onClose={() => go('Home')} />
       ) : tab === 'Map' ? (fish ? <View style={{ flex: 1 }}>
         <Pressable onPress={refresh}><Text style={[s.text, { textAlign: 'center' }]}>{refreshing ? 'Refreshing...' : '↻ Refresh map'}</Text></Pressable>
         <FishMap fish={fish} />
@@ -357,7 +400,7 @@ export default function App() {
       ) : tab === 'Taste' ? (
         <Taste refreshControl={puller} reload={reload} start={ate} clearStart={() => setAte('')} />
       ) : (
-      <ScrollView refreshControl={tab === 'Add' ? undefined : puller} keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <ScrollView key={tab} refreshControl={tab === 'Add' ? undefined : puller} keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
         <Text style={s.title}>{tab === 'Add' && editing ? 'Edit catch' : tab}</Text>
         {!fish ? <Text style={s.text}>Loading...</Text> : tab === 'Add' ? <>
           <Button title="Take photo" onPress={() => pick(true)} />
@@ -376,8 +419,8 @@ export default function App() {
               ))}
             </ScrollView>
           )}
-          <Field placeholder="Length (in)" keyboardType="numeric" value={form.len} onChangeText={set('len')} />
-          <Field placeholder="Weight (lb)" keyboardType="numeric" value={form.wt} onChangeText={set('wt')} />
+          <Field placeholder={`Length (${unit('len')})`} keyboardType="numeric" value={form.len} onChangeText={set('len')} />
+          <Field placeholder={`Weight (${unit('wt')})`} keyboardType="numeric" value={form.wt} onChangeText={set('wt')} />
           <Field placeholder="Date and time" value={form.when} onChangeText={set('when')} />
           <Button title="Use today's date" onPress={() => set('when')(new Date().toLocaleString())} />
           <Field placeholder="Location" value={form.loc} onChangeText={set('loc')} />
@@ -390,7 +433,7 @@ export default function App() {
           <Button title={`${form.fate} (tap to change)`} onPress={() => set('fate')(form.fate === 'Kept' ? 'Released' : 'Kept')} />
           <Button title={editing ? 'Save changes' : 'Add to tank'} onPress={save} disabled={busy} />
         </> : tab === 'Handbook' ? <>
-          <View style={{ flexDirection: 'row', marginBottom: 6 }}>{[['All fish', false], ['Saltwater', true]].map(([label, value]) => (
+          <View style={{ flexDirection: 'row', marginBottom: 6 }}>{[['Freshwater', false], ['Saltwater', true]].map(([label, value]) => (
             <Pressable key={label} style={[s.sub, salt === value && s.subOn]} onPress={() => setSalt(value)}>
               <Text style={[s.text, salt === value && { color: '#ff8059', fontWeight: 'bold' }]}>{label}</Text>
             </Pressable>
@@ -416,7 +459,7 @@ export default function App() {
         </>}
       </ScrollView>
       )}
-        {tab !== 'Add' && tab !== 'Map' && tab !== 'Taste' && (
+        {tab !== 'Add' && tab !== 'Map' && tab !== 'Settings' && tab !== 'Taste' && (
           <Pressable style={s.fab} onPress={() => go('Add')} accessibilityLabel="Log a catch">
             <Text style={s.plus}>+</Text>
           </Pressable>
@@ -440,31 +483,31 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
-  app: { flex: 1, backgroundColor: '#071a20' },
+  app: { flex: 1, backgroundColor: T.bg },
   page: { padding: 16, paddingBottom: 100 },
-  sub: { flex: 1, alignItems: 'center', borderBottomWidth: 3, borderBottomColor: '#1c3a43' },
+  sub: { flex: 1, alignItems: 'center', borderBottomWidth: 3, borderBottomColor: T.line },
   subOn: { borderBottomColor: '#ff8059' },
   home: { flex: 1, paddingHorizontal: 16 },
   fab: { position: 'absolute', right: 18, bottom: 14, width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 6 },
   plus: { color: '#071a20', fontSize: 36, lineHeight: 40 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  cell: { width: '48%', alignItems: 'center', padding: 10, marginBottom: 10, borderRadius: 14, borderWidth: 2, borderColor: '#1c3a43' },
-  got: { backgroundColor: '#0f3a46', borderColor: '#ff8059' },
-  title: { color: '#e6f3f2', fontSize: 28, fontWeight: 'bold', marginBottom: 12 },
-  text: { color: '#e6f3f2', fontSize: 16, marginVertical: 6 },
-  input: { backgroundColor: '#0f2b33', color: '#e6f3f2', borderRadius: 8, padding: 12, marginVertical: 4 },
+  cell: { width: '48%', alignItems: 'center', padding: 10, marginBottom: 10, borderRadius: 14, borderWidth: 2, borderColor: T.line },
+  got: { backgroundColor: T.raised, borderColor: '#ff8059' },
+  title: { color: T.text, fontSize: 28, fontWeight: 'bold', marginBottom: 12 },
+  text: { color: T.text, fontSize: 16, marginVertical: 6 },
+  input: { backgroundColor: T.card, color: T.text, borderRadius: 8, padding: 12, marginVertical: 4 },
   btn: { backgroundColor: '#c93f1d', borderRadius: 10, padding: 13, marginVertical: 4, alignItems: 'center' },
   btnText: { textAlign: 'center', color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  dropdown: { maxHeight: 220, backgroundColor: '#0f2b33', borderRadius: 8 },
+  dropdown: { maxHeight: 220, backgroundColor: T.card, borderRadius: 8 },
   option: { paddingHorizontal: 12, paddingVertical: 4 },
-  heading: { color: '#e6f3f2', fontSize: 20, fontWeight: 'bold', marginTop: 14, marginBottom: 6 },
-  small: { color: '#93b2b8', fontSize: 13 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#0f2b33', borderRadius: 14, padding: 10, marginBottom: 8 },
+  heading: { color: T.text, fontSize: 20, fontWeight: 'bold', marginTop: 14, marginBottom: 6 },
+  small: { color: T.muted, fontSize: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: T.card, borderRadius: 14, padding: 10, marginBottom: 8 },
   thumb: { width: 70, height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: '#0f2b33', borderRadius: 14, padding: 12, marginBottom: 10 },
+  card: { backgroundColor: T.card, borderRadius: 14, padding: 12, marginBottom: 10 },
   photo: { width: '100%', height: 220, borderRadius: 10, marginVertical: 6 },
-  tabs: { flexDirection: 'row', backgroundColor: '#0f2b33' },
+  tabs: { flexDirection: 'row', backgroundColor: T.card },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 2 },
   icon: { fontSize: 22 },
-  tabText: { color: '#93b2b8', fontSize: 11, marginTop: 2 },
+  tabText: { color: T.muted, fontSize: 11, marginTop: 2 },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, View } from 'react-native';
 import Svg, { Ellipse, Path, Circle, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 
 export const SPECIES = [
@@ -42,7 +42,17 @@ const LOOKS = [
 const lookFor = name => LOOKS.find(l => l[0].test(name.toLowerCase())) || [null, '#71909c', '#e3ecee', '#506b76', '', 1];
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// YOUR OWN PICTURES: drop transparent PNGs (fish facing right) into assets/fish/,
+// named after the species, e.g. largemouth-bass.png. Missing fish use the drawings below.
+const slug = s => s.toLowerCase().trim().replace(/\.png$/, '').replace(/[\s_-]+/g, '-');
+const found = require.context('./assets/fish', false, /\.png$/i);
+const PICTURES = Object.fromEntries(found.keys().map(file => [slug(file.replace('./', '')), found(file)]));
+
 export function FishShape({ name, size, shadow, wag }) {
+  const picture = PICTURES[slug(name)];
+  if (picture) {
+    return <Image source={picture} resizeMode="contain" style={{ width: size * 1.23, height: size * 0.6, tintColor: shadow }} />;
+  }
   const [, back, belly, fin, pattern, tall] = lookFor(name);
   const c = x => shadow || x;
   const h = size * 0.6 * tall;

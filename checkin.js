@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { T } from './theme';
 
 // A visit's catches are those logged at the same water on the same day.
 const catchesFor = (visit, fish, dayOf) =>
@@ -29,7 +30,7 @@ export function CheckIn({ pond, setPond, onRename, onSearch, onLocate, finding, 
           {lastSkunked && <Text style={[s.text, { color: '#ff8059' }]}>🦨 You were skunked last time. You might try another spot.</Text>}
           {past.slice(0, 3).map(v => <Text key={v.id} style={s.small}>{v.day}: {verdict(v, catchesFor(v, fish, dayOf).length)}</Text>)}
         </View>
-        <Pressable style={[s.btn, !ready && { opacity: 0.5 }]} disabled={!ready} onPress={onCheckIn}><Text style={s.text}>I’m here: check in</Text></Pressable>
+        <Pressable style={[s.btn, !ready && { opacity: 0.5 }]} disabled={!ready} onPress={onCheckIn}><Text style={[s.text, { color: '#fff' }]}>I’m here: check in</Text></Pressable>
         <Pressable onPress={onSkip}><Text style={[s.small, { textAlign: 'center', padding: 14 }]}>Not fishing right now, skip</Text></Pressable>
       </ScrollView>
     </View>
@@ -56,11 +57,11 @@ export function LogPage({ refreshControl, visits, fish, dayOf, row, onRemove }) 
 }
 
 const s = StyleSheet.create({
-  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: '#071a20', zIndex: 10, elevation: 10 },
-  title: { color: '#e6f3f2', fontSize: 28, fontWeight: 'bold', marginBottom: 10 },
-  text: { color: '#e6f3f2', fontSize: 16, marginVertical: 3 },
-  small: { color: '#93b2b8', fontSize: 13, marginBottom: 6 },
-  input: { flex: 1, backgroundColor: '#0f2b33', color: '#e6f3f2', fontSize: 18, borderRadius: 10, padding: 12, marginBottom: 10 },
-  card: { backgroundColor: '#0f2b33', borderRadius: 14, padding: 14, marginBottom: 10 },
+  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: T.bg, zIndex: 10, elevation: 10 },
+  title: { color: T.text, fontSize: 28, fontWeight: 'bold', marginBottom: 10 },
+  text: { color: T.text, fontSize: 16, marginVertical: 3 },
+  small: { color: T.muted, fontSize: 13, marginBottom: 6 },
+  input: { flex: 1, backgroundColor: T.card, color: T.text, fontSize: 18, borderRadius: 10, padding: 12, marginBottom: 10 },
+  card: { backgroundColor: T.card, borderRadius: 14, padding: 14, marginBottom: 10 },
   btn: { backgroundColor: '#c93f1d', borderRadius: 12, padding: 14, alignItems: 'center' },
 });
