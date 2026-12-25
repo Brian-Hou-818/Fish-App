@@ -10,7 +10,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Tank, Bucket, FishShape, SPECIES } from './fish';
 import FishMap from './map';
 import FishPage from './info';
-import Settings, { prefs, loadPrefs, unit, shown, stored, withUnit, placeName, formatCoords, parseCoords } from './settings';
+import Profile from './profile';
+import { prefs, loadPrefs, unit, shown, stored, withUnit, placeName, formatCoords, parseCoords } from './settings';
 import { T } from './theme';
 import KeyboardDone from './keyboard';
 import { CheckIn, LogPage } from './checkin';
@@ -109,6 +110,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [, setPrefsVersion] = useState(0);
   const tried = useRef(new Set());
+  const [signedIn, setSignedIn] = useState(false);
   const [ate, setAte] = useState('');
   const [salt, setSalt] = useState(false);
   const [sub, setSub] = useState('On the Water');
@@ -194,6 +196,10 @@ export default function App() {
       if (failed) dialog('Sharing is off', 'Catches already shared will be removed when you are back online.');
     }
   }
+
+  useEffect(() => {
+    SecureStore.getItemAsync('session').then(v => setSignedIn(!!v)).catch(() => {});
+  }, [tab]);
 
   async function searchLake() {
     if (!pond.trim()) return;
@@ -368,7 +374,10 @@ export default function App() {
             <TextInput style={[s.input, s.heading, { flex: 1, marginTop: 0 }]} value={pond} onChangeText={setPond} onEndEditing={() => renamePond(pond)}
               returnKeyType="search" onSubmitEditing={searchLake} selectTextOnFocus placeholder="Search for a lake" placeholderTextColor="#8fb3b9" />
             <Pressable onPress={searchLake} hitSlop={12} accessibilityLabel="Search for a lake"><Text style={[s.title, { marginBottom: 0 }]}> 🔍</Text></Pressable>
-            <Pressable onPress={() => go('Settings')} hitSlop={12} accessibilityLabel="Settings"><Text style={[s.title, { marginBottom: 0 }]}> ⚙️</Text></Pressable>
+            <Pressable onPress={() => go('Profile')} hitSlop={12} accessibilityLabel={signedIn ? 'Profile, signed in' : 'Profile, not signed in'}>
+              <Text style={[s.title, { marginBottom: 0 }]}> 👤</Text>
+              {signedIn && <View style={{ position: 'absolute', right: -2, top: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#3ddc84' }} />}
+            </Pressable>
           </View>
           {!!finding && <Text style={s.small}>{finding}</Text>}
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>{['On the Water', 'My Trophy Tank'].map(n => (
@@ -390,8 +399,8 @@ export default function App() {
             </ScrollView>
           </>}
         </ScrollView>
-      ) : tab === 'Settings' ? (
-        <Settings onChange={changed} onClose={() => go('Home')} />
+      ) : tab === 'Profile' ? (
+        <Profile fish={fish || []} visits={visits || []} onChange={changed} onClose={() => go('Home')} />
       ) : tab === 'Map' ? (fish ? <View style={{ flex: 1 }}>
         <Pressable onPress={refresh}><Text style={[s.text, { textAlign: 'center' }]}>{refreshing ? 'Refreshing...' : '↻ Refresh map'}</Text></Pressable>
         <FishMap fish={fish} />
@@ -459,7 +468,7 @@ export default function App() {
         </>}
       </ScrollView>
       )}
-        {tab !== 'Add' && tab !== 'Map' && tab !== 'Settings' && tab !== 'Taste' && (
+        {tab !== 'Add' && tab !== 'Map' && tab !== 'Profile' && tab !== 'Taste' && (
           <Pressable style={s.fab} onPress={() => go('Add')} accessibilityLabel="Log a catch">
             <Text style={s.plus}>+</Text>
           </Pressable>

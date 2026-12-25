@@ -21,7 +21,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
@@ -33,6 +34,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/4a6a569a-5b52-46af-b967-548f77e2c525"
-    }
+    },
+    "scheme": "tankfishlog"
   }
 }

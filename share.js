@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // Fill these in from your Supabase project to see other anglers' fish.
-const URL = 'https://bwyeargbgfyhudxxgzyf.supabase.co';
-const KEY = 'sb_publishable_3VlhGpdUcDy6gxR9nyERVg_EVm0RpjD';
+export const URL = 'https://bwyeargbgfyhudxxgzyf.supabase.co';
+export const KEY = 'sb_publishable_3VlhGpdUcDy6gxR9nyERVg_EVm0RpjD';
 export const shared = !!(URL && KEY);
 const headers = { apikey: KEY, 'content-type': 'application/json' };
 

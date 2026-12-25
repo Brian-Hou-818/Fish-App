@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Appearance, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Appearance, Pressable, ScrollView, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T } from './theme';
 
@@ -85,21 +85,17 @@ export default function Settings({ onChange, onClose }) {
           </View>
         ))}
         {link('Help and questions', 'help')}
-        {link('Account and subscription', 'account')}
+        {link('Subscription', 'account')}
       </>}
       {page === 'help' && <>
         <Text style={title}>Help</Text>
         {HELP.map(([q, a]) => <View key={q} style={card}><Text style={[text, { fontWeight: 'bold', marginBottom: 4 }]}>{q}</Text><Text style={muted}>{a}</Text></View>)}
       </>}
       {page === 'account' && <>
-        <Text style={title}>Account</Text>
-        <View style={card}>
-          <Text style={muted}>Display name (kept on this phone)</Text>
-          <TextInput style={[text, { backgroundColor: T.raised, borderRadius: 10, padding: 10 }]} defaultValue={prefs.name} placeholder="Your name" placeholderTextColor="#8fb3b9" onChangeText={v => set('name', v)} />
-        </View>
+        <Text style={title}>Subscription</Text>
         <View style={card}>
           <Text style={[text, { fontWeight: 'bold', marginBottom: 4 }]}>Plan: Free</Text>
-          <Text style={muted}>Every feature is included. There is no sign-in or paid subscription yet, and nothing will be charged by this app. A Gemini key may have its own costs from Google.</Text>
+          <Text style={muted}>Every feature is included. There is no paid subscription, and nothing will be charged by this app. Signing in does not back up your catches yet. A Gemini key may have its own costs from Google.</Text>
         </View>
       </>}
     </ScrollView>
