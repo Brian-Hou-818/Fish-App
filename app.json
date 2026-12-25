@@ -4,17 +4,16 @@
     "slug": "tank",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/tank-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bh641.tank"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/tank-icon-android.png",
+        "backgroundColor": "#146c8c"
       },
       "package": "com.bh641.tank"
     },
@@ -28,6 +27,12 @@
       "eas": {
         "projectId": "4a6a569a-5b52-46af-b967-548f77e2c525"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4a6a569a-5b52-46af-b967-548f77e2c525"
     }
   }
 }

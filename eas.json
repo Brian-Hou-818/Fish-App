@@ -1,1 +1,4 @@
-{ "build": { "preview": { "android": { "buildType": "apk" } } } }
+{ "build": {
+  "preview": { "channel": "preview", "android": { "buildType": "apk" } },
+  "production": { "channel": "production", "autoIncrement": true }
+} }
